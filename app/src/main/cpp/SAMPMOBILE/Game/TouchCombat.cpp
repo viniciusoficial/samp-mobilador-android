@@ -328,10 +328,14 @@ DECL_HOOK(void, CCam_Process_FollowPed_SA, sa::CCam* _this, const sa::CVector& t
 		if (normalFollow && isLocalOnFoot) {
 			// Disable only the ped-heading auto-follow (recenter) while preserving the
 			// engine's mouse/touch look integration (speed/speedVar) and all other state.
-			// Aligning the slew target AND the stored initial orientation to the current
-			// camera yaw makes every recenter delta zero for this frame.
+			// Aligning the slew target, the stored initial orientation AND the ideal
+			// camera angle to the current camera yaw makes every recenter delta zero
+			// for this frame. Also neutralize the run-toward-camera syphon angle so the
+			// camera does not swing behind the ped while running/strafing.
 			_this->bBehindPlayerDesired = false;
 			_this->m_fInitialPlayerOrientation = _this->m_fTrueAlpha;
+			_this->m_fIdealAlpha = _this->m_fTrueAlpha;
+			_this->m_fPlayerInFrontSyphonAngleOffSet = 0.0f;
 			orient = _this->m_fTrueAlpha;
 		}
 	}
