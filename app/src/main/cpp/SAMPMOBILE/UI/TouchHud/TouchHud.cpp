@@ -892,7 +892,9 @@ void stepGameFrame()
 			g_touchCombat.lastAimWeapon = curWep;
 		}
 
-		if (aimMode == touch_hud::AimMode::Hold) {
+		// PC mouse: hold-to-aim, release-to-stop (right mouse button), regardless of
+		// the touch toggle preference, so the aim state always tracks the button.
+		if (InputPc::mouseDetected() || aimMode == touch_hud::AimMode::Hold) {
 			g_touchCombat.aimLatch = g_frame.aimHeld;
 		}
 		else if (g_frame.aimJustPressed) {

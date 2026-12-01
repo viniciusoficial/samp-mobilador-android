@@ -326,6 +326,12 @@ DECL_HOOK(void, CCam_Process_FollowPed_SA, sa::CCam* _this, const sa::CVector& t
 		const bool isLocalOnFoot = localPed && reinterpret_cast<void*>(_this->CamTargetEntity) == reinterpret_cast<void*>(localPed)
 			&& !localPed->IsInVehicle() && !localPed->m_pEntLockOnTarget;
 		if (normalFollow && isLocalOnFoot) {
+			// Disable only the ped-heading auto-follow (recenter) while preserving the
+			// engine's mouse/touch look integration (speed/speedVar) and all other state.
+			// Aligning the slew target AND the stored initial orientation to the current
+			// camera yaw makes every recenter delta zero for this frame.
+			_this->bBehindPlayerDesired = false;
+			_this->m_fInitialPlayerOrientation = _this->m_fTrueAlpha;
 			orient = _this->m_fTrueAlpha;
 		}
 	}
