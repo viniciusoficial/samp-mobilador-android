@@ -3,6 +3,7 @@
 #include "../../Client.h"
 #include "../../InputArbiter.h"
 #include "../../Settings.h"
+#include "../../Game/CameraAim.h"
 #include "../../Game/Game.h"
 #include "../../Game/Hooks.h"
 #include "../../Game/Pad.h"
@@ -768,6 +769,12 @@ void stepGameFrame()
 		g_frame.activeKeyMask |= touch_hud::keyBit(touch_hud::SampKey::Jump);
 	}
 
+	// ---- 0) Nothing writes camera state behind the engine's back ----
+	// The on-foot camera (beta integration, auto-centering rate from PEDCAM_SET and the
+	// native recenters) belongs to the engine; this module only feeds the look delta once
+	// per frame through WIDGET_LOOK below. Writing BetaSpeed / MaxBetaSpeed here is what
+	// previously stopped the mouse from rotating the camera.
+
 	// ---- 1) Camera look deltas & aircraft 360-degree manual orbit ----
 	float extDX = 0.0f;
 	float extDY = 0.0f;
@@ -842,6 +849,13 @@ void stepGameFrame()
 	else {
 		g_hasOnFootCamHeading = false;
 	}
+
+	// ---- 1d) Aim direction = active camera Front vector (PC free aim) ----
+	// Slaves the local aiming rotation to the camera the player is looking through, so a
+	// shot never leaves along a stale ped heading. Remote peds and vehicles are excluded
+	// inside the module. Runs again after CGame::Process (LifecycleHooks) so the direction
+	// used by the shot is always current.
+	camera_aim::syncLocalAimToCamera();
 
 	// ---- 2) Update unified TouchCombatState (consumed by Pad.cpp & UseGun hooks) ----
 	CPlayerPed* pLocal = pGame ? pGame->FindPlayerPed() : nullptr;
@@ -1013,6 +1027,13 @@ bool getLastOnFootCamHeading(float& outHeading)
 	}
 	outHeading = g_lastOnFootCamHeading;
 	return true;
+}
+
+bool getFrameLookUnits(float& outX, float& outY)
+{
+	outX = g_frameLookVecX;
+	outY = g_frameLookVecY;
+	return g_frameLookNonZero;
 }
 
 bool isInteractFJustPressed()
@@ -1220,7 +1241,11 @@ RenderSnapshot captureRenderSnapshot()
 	snap.visible = g_initialized
 		&& !snap.editorOpen
 		&& !g_screenshotHidden.load(std::memory_order_acquire)
-		&& (snap.caps.context != touch_hud::HudContext::Hidden);
+		&& (snap.caps.context != touch_hud::HudContext::Hidden)
+		// PC / hardware mode: keyboard, mouse or gamepad is being used, so the virtual
+		// buttons are not drawn and can never capture hardware input. Touch routing
+		// keeps working, so a real finger still plays.
+		&& !InputPc::isTouchHudSuppressed();
 	return snap;
 }
 

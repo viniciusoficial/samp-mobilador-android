@@ -47,6 +47,10 @@ struct Config {
 	int menuKey = 139; // KEYCODE_F9 (Android) toggles the desktop input menu
 	bool showDiagnostics = false;
 	bool logInput = false;
+
+	// PC/hardware mode: while a physical mouse, keyboard or gamepad is being used the
+	// touch HUD is not drawn, so the virtual buttons can never capture hardware input.
+	bool hideTouchHudInPcMode = true;
 };
 
 enum class Context : uint8_t {
@@ -123,6 +127,10 @@ void resetConfigToDefaults();
 
 // Java -> native event forwarding (safe from the Android UI thread)
 void onKeyboardKey(int androidKeyCode, bool isDown);
+
+// Hardware detection hooks (called from the event forwarders).
+bool mouseDetected();
+bool keyboardDetected();
 void onGamepadKey(int androidKeyCode, bool isDown);
 void onGamepadAxis(int androidAxis, float value);
 void onGamepadConnection(int deviceId, bool connected, const char* name);
@@ -138,6 +146,12 @@ FrameSample consumeFrame(float dtSeconds, Context ctx, bool overlayOwnsInput);
 // Pointer capture policy for the platform layer (cursor hidden only while gameplay
 // owns the mouse; released for menus/overlays so the system cursor comes back).
 bool wantsMouseCapture();
+
+// Hardware (PC) input mode: true once a physical mouse/keyboard was seen or a gamepad
+// is connected while keyboard/mouse support is enabled.
+bool isPcModeActive();
+// True when the touch HUD must stay hidden (PC mode + the user's option).
+bool isTouchHudSuppressed();
 bool isMenuOpen();
 void toggleMenu();
 void closeMenu();

@@ -279,6 +279,10 @@ public class SAMP extends GTASA {
         try {
             view.setOnCapturedPointerListener((v, event) -> {
                 inputArbiter.onCapturedPointerEvent(event);
+                // Re-assert the capture policy on every captured event: an overlay that
+                // closed while the pointer was released must reclaim the hidden cursor on
+                // the very next movement instead of waiting for a hover event.
+                updatePointerCapture();
                 return true;
             });
         } catch (Throwable t) {

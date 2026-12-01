@@ -395,29 +395,31 @@ static GtaMobileSettingEntry* getLiveMobileSettings()
 	return static_cast<GtaMobileSettingEntry*>(eng::live::mobileSettings());
 }
 
-/*void Settings::applyDynamicCameraAndFreeCam()
+void Settings::applyDynamicCameraAndFreeCam()
 {
 	if (!g_saSym) return;
 
-	// 1. Free Camera (patch PEDCAM_SET[0..2].MaxBetaSpeed and CARCAM_SET[0..5].MaxBetaSpeed)
+	// 1. Free camera (stock semantics restored after the mouse-look regression).
+	// PEDCAM_SET[n].MaxBetaSpeed (stride 15 floats, entry 9) is the maximum rate the
+	// engine uses to move the follow-ped camera beta, INCLUDING the look delta fed by the
+	// touch/mouse path. Forcing it to 0 removed that rate and made the mouse unable to
+	// turn the camera, so the stock value is used unless the user asks for free camera.
 	if (auto* pedCamSet = eng::as<float*>(eng::Sym::PEDCAM_SET)) {
 		for (int i = 0; i < 3; ++i) {
 			pedCamSet[i * 15 + 9] = m_freecam ? 0.0f : 0.08f;
 		}
 	}
+	// In vehicles the "Free Camera" option keeps its previous meaning: it disables the
+	// car camera beta slew/auto-centering for players who want a fully manual car cam.
 	if (auto* carCamSet = eng::as<float*>(eng::Sym::CARCAM_SET)) {
 		for (int i = 0; i < 6; ++i) {
 			carCamSet[i * 15 + 9] = m_freecam ? 0.0f : 0.06f;
 			carCamSet[i * 15 + 12] = m_freecam ? 0.0f : 1.0f;
 		}
 	}
-	if (m_freecam && GamePool_FindPlayerPed()) {
-		sa::CCamera& theCam = sa::getTheCamera();
-		for (int i = 0; i < 3; ++i) {
-			theCam.m_aCams[i].BetaSpeed = 0.0f;
-			theCam.m_aCams[i].m_bFixingBeta = false;
-		}
-	}
+	// The on-foot path never writes BetaSpeed / m_bFixingBeta any more: they carry the
+	// look integration and the native recenter state, and clearing them per frame is what
+	// killed the mouse look. Only the "Free Camera" option may relax MaxBetaSpeed.
 
 	// 2. State-specific Camera Sensitivity (On-Foot / In-Vehicle / Aiming)
 	auto* entries = getLiveMobileSettings();
@@ -444,109 +446,7 @@ static GtaMobileSettingEntry* getLiveMobileSettings()
 	entries[26].value = effY; // MOB_JYY
 	entries[31].value = effX; // MOB_MSX
 	entries[32].value = effY; // MOB_MSY
-}*/
-
-void Settings::applyDynamicCameraAndFreeCam()
-{
-	if (!g_saSym) {
-		return;
-	}
-
-	/*
-	 * Câmera a pé:
-	 *
-	 * PEDCAM_SET[i * 15 + 9] é o MaxBetaSpeed, responsável pelo
-	 * auto-follow/auto-centralização da câmera na direção do personagem.
-	 *
-	 * O valor fica permanentemente em 0.0f para a câmera não seguir
-	 * o personagem enquanto ele anda, corre, vira ou faz strafe.
-	 *
-	 * Não modificar BetaSpeed, m_bFixingBeta ou
-	 * m_fBetaSpeedOverOneFrame, pois esses campos interferem no mouse.
-	 */
-	if (auto* pedCamSet = eng::as<float*>(eng::Sym::PEDCAM_SET)) {
-		for (int i = 0; i < 3; ++i) {
-			pedCamSet[i * 15 + 9] = 0.0f;
-		}
-	}
-
-	/*
-	 * Câmera em veículos:
-	 *
-	 * O comportamento original do comando /freecam continua sendo
-	 * usado somente para veículos.
-	 */
-	if (auto* carCamSet = eng::as<float*>(eng::Sym::CARCAM_SET)) {
-		for (int i = 0; i < 6; ++i) {
-			carCamSet[i * 15 + 9] =
-				m_freecam ? 0.0f : 0.06f;
-
-			carCamSet[i * 15 + 12] =
-				m_freecam ? 0.0f : 1.0f;
-		}
-	}
-
-	/*
-	 * Não colocar aqui:
-	 *
-	 * cam.BetaSpeed = 0.0f;
-	 * cam.m_bFixingBeta = false;
-	 * cam.m_fBetaSpeedOverOneFrame = 0.0f;
-	 *
-	 * Esses campos pertencem ao processamento interno do look
-	 * e podem fazer o mouse parar de mover a câmera.
-	 */
-
-	/*
-	 * Sensibilidade da câmera:
-	 * On-Foot / In-Vehicle / Aiming.
-	 */
-	auto* entries = getLiveMobileSettings();
-	if (!entries) {
-		return;
-	}
-
-	int mult = m_camsensfoot;
-
-	if (pGame &&
-		GamePool_FindPlayerPed() &&
-		pGame->FindPlayerPed()) {
-
-		CPlayerPed* pPed = pGame->FindPlayerPed();
-
-		if (pPed->m_ped) {
-			const uint8_t camMode = pPed->GetCameraMode();
-
-			if (camMode == 53 ||
-				camMode == 7  ||
-				camMode == 8  ||
-				camMode == 51 ||
-				camMode == 55) {
-
-				mult = m_camsensaim;
-			}
-			else if (pPed->IsInVehicle()) {
-				mult = m_camsensveh;
-			}
-		}
-	}
-
-	const int effX = std::max(
-		1,
-		std::min(100, (m_camsensx * mult) / 100)
-	);
-
-	const int effY = std::max(
-		1,
-		std::min(100, (m_camsensy * mult) / 100)
-	);
-
-	entries[25].value = effX; // MOB_JYX
-	entries[26].value = effY; // MOB_JYY
-	entries[31].value = effX; // MOB_MSX
-	entries[32].value = effY; // MOB_MSY
 }
-
 
 void Settings::applyToGtaEngine(bool bInGameReady)
 {

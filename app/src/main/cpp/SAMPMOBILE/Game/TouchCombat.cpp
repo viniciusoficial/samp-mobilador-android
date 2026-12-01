@@ -308,6 +308,30 @@ DECL_HOOK(void, CCam_Process_Rocket, sa::CCam* _this, const sa::CVector& target,
 	CCam_Process_Rocket(_this, target, orient, speed, speedVar, bHeatSeeking);
 }
 
+// Neutralize the ped-heading auto-follow slew inside CCam::Process_FollowPed_SA without
+// touching BetaSpeed / m_bFixingBeta / m_fBetaSpeedOverOneFrame and without feeding a
+// permanent PEDCAM_SET[...]=0. The ped heading is passed as the `orient` argument; making
+// it equal to the camera's current heading (m_fTrueAlpha) makes the slew target equal to
+// the current yaw, so the camera stops recentering toward the ped while the look delta
+// (speed / speedVar, plus the native mouse integration) is still applied by the engine.
+// Guarded to normal on-foot follow modes only; aiming/sniper/rocket/vehicle paths keep the
+// original behavior. Experimental: the heading convention match is a hypothesis that must
+// be validated on-device; the hook is reversible via g_disablePedAutoFollow.
+static bool g_disablePedAutoFollow = true;
+DECL_HOOK(void, CCam_Process_FollowPed_SA, sa::CCam* _this, const sa::CVector& target, float orient, float speed, float speedVar, bool bInReverse)
+{
+	if (g_disablePedAutoFollow && _this) {
+		const bool normalFollow = (_this->m_nMode == sa::MODE_FOLLOWPED || _this->m_nMode == sa::MODE_FOLLOW_PED_WITH_BIND);
+		sa::CPed* localPed = (CurrentPlayerSlot() == 0) ? GamePool_FindPlayerPed() : nullptr;
+		const bool isLocalOnFoot = localPed && reinterpret_cast<void*>(_this->CamTargetEntity) == reinterpret_cast<void*>(localPed)
+			&& !localPed->IsInVehicle() && !localPed->m_pEntLockOnTarget;
+		if (normalFollow && isLocalOnFoot) {
+			orient = _this->m_fTrueAlpha;
+		}
+	}
+	CCam_Process_FollowPed_SA(_this, target, orient, speed, speedVar, bInReverse);
+}
+
 // War Drum Mobile explicitly returns 0 in CPad::AimWeaponLeftRight & AimWeaponUpDown
 // whenever veh->m_nVehicleSubType is HELI (3) or PLANE (4), locking camera rotation
 // while flying a Hydra / plane / helicopter. Feed TouchHud's WIDGET_LOOK delta directly.
@@ -399,6 +423,7 @@ void InstallTouchCombatHooks()
 	REG_HOOK(Boot, CCam_Process_M16_1stPerson, CCam_Process_M16_1stPerson, "Align Sniper/Camera aim entry to camera view");
 	REG_HOOK(Boot, CCam_Process_Rocket, CCam_Process_Rocket, "Align RPG aim entry to camera view");
 	REG_HOOK(Boot, CCam_Process_FollowCar_SA, CCam_Process_FollowCar_SA, "360-degree aircraft manual camera orbit");
+	REG_HOOK(Boot, CCam_Process_FollowPed_SA, CCam_Process_FollowPed_SA, "Disable on-foot ped-heading auto-follow (preserve mouse look)");
 	REG_HOOK(Boot, CPad_AimWeaponLeftRight, CPad_AimWeaponLeftRight, "Unlock horizontal camera look in planes and helicopters");
 	REG_HOOK(Boot, CPad_AimWeaponUpDown, CPad_AimWeaponUpDown, "Unlock vertical camera look in planes and helicopters");
 }

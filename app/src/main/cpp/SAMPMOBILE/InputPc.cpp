@@ -29,6 +29,10 @@ Config g_cfg{};
 bool g_initialized = false;
 bool g_overlayFocus = false;
 bool g_menuOpen = false;
+// Hardware detection: latched by the first real event of each class, so PC mode does
+// not flap when a device goes idle.
+bool g_mouseDetected = false;
+bool g_keyboardDetected = false;
 bool g_menuToggleEdge = false;
 bool g_configDirty = false;
 
@@ -218,6 +222,7 @@ bool loadConfig()
 	c.menuKey = readIntMember(doc, "menu_key", c.menuKey);
 	c.showDiagnostics = readBoolMember(doc, "show_diagnostics", c.showDiagnostics);
 	c.logInput = readBoolMember(doc, "log_input", c.logInput);
+	c.hideTouchHudInPcMode = readBoolMember(doc, "hide_touch_hud_pc", c.hideTouchHudInPcMode);
 	sanitizeConfig(c);
 	g_cfg = c;
 	spdlog::info("InputPc: loaded {} (v{})", path, g_cfg.version);
@@ -254,6 +259,7 @@ bool saveConfig()
 	w.Key("menu_key"); w.Int(g_cfg.menuKey);
 	w.Key("show_diagnostics"); w.Bool(g_cfg.showDiagnostics);
 	w.Key("log_input"); w.Bool(g_cfg.logInput);
+	w.Key("hide_touch_hud_pc"); w.Bool(g_cfg.hideTouchHudInPcMode);
 	w.EndObject();
 
 	const std::string tmp = path + ".tmp";
@@ -291,6 +297,7 @@ void onKeyboardKey(int androidKeyCode, bool isDown)
 {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	ensureInitialized();
+	g_keyboardDetected = true;
 
 	if (androidKeyCode == g_cfg.menuKey) {
 		if (isDown) {
@@ -411,6 +418,7 @@ void onMouseMove(float dx, float dy, float absX, float absY)
 {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	ensureInitialized();
+	g_mouseDetected = true;
 	if (!g_cfg.keyboardMouseEnabled) return;
 
 	++g_diag.mouseEvents;
@@ -441,6 +449,7 @@ void onMouseButton(int androidButton, bool isDown)
 {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	ensureInitialized();
+	g_mouseDetected = true;
 	if (!g_cfg.keyboardMouseEnabled) return;
 
 	++g_diag.mouseEvents;
@@ -524,7 +533,8 @@ FrameSample consumeFrame(float dtSeconds, Context ctx, bool overlayOwnsInput)
 	const bool kmEnabled = g_cfg.keyboardMouseEnabled && Settings::kmEnabled();
 	const bool padEnabled = g_cfg.gamepadEnabled;
 
-	// ---- Desktop menu: game stays frozen, menu owns the per-frame edges ----
+	// ---- Desktop menu (F9): the game stays frozen and the menu owns the per-frame
+	//      edges (absolute cursor, click, keyboard navigation) ----
 	if (g_menuOpen) {
 		MenuInput m{};
 		m.cursorX = g_state.cursorX;
@@ -722,6 +732,33 @@ bool wantsMouseCapture()
 	// give the system cursor back to the user.
 	return g_cfg.keyboardMouseEnabled && g_cfg.mouseRelativeCapture
 			&& !g_menuOpen && !g_overlayFocus;
+}
+
+bool mouseDetected()
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+	return g_mouseDetected;
+}
+
+bool keyboardDetected()
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+	return g_keyboardDetected;
+}
+
+bool isPcModeActive()
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+	if (!g_cfg.keyboardMouseEnabled || !Settings::kmEnabled()) return false;
+	return g_mouseDetected || g_keyboardDetected || g_state.padConnected;
+}
+
+bool isTouchHudSuppressed()
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+	if (!g_cfg.hideTouchHudInPcMode) return false;
+	if (!g_cfg.keyboardMouseEnabled || !Settings::kmEnabled()) return false;
+	return g_mouseDetected || g_keyboardDetected || g_state.padConnected;
 }
 
 bool isMenuOpen()

@@ -51,6 +51,10 @@ bool getAircraftCamOrbit(float& outYaw, float& outPitch);
 // Last valid on-foot camera look heading (GTA ped rotation radians, GameMain thread only)
 bool getLastOnFootCamHeading(float& outHeading);
 
+// Camera look units fed to WIDGET_LOOK this frame (0,0 when the camera did not move).
+// Used by the optional camera/aim diagnostics in Game/CameraAim.cpp.
+bool getFrameLookUnits(float& outX, float& outY);
+
 // Edge helpers for Pad.cpp hooks (GameMain thread, scoped strictly to current logic frame)
 bool isInteractFJustPressed();
 bool isJumpJustPressed();

@@ -1,6 +1,7 @@
 #include "HookDomains.h"
 #include "../Hooks.h"
 #include "../Camera.h"
+#include "../CameraAim.h"
 #include "../Font.h"
 #include "../Game.h"
 #include "../ObjectUVAnim.h"
@@ -484,6 +485,13 @@ DECL_HOOK(void, CGame_Process)
 	CGame_Process();
 
 	Settings::applyDynamicCameraAndFreeCam();
+
+	// The camera has just been computed for this frame: slave the local aim rotation to
+	// the final camera Front vector, so a shot fired on the next frame leaves along the
+	// direction the camera is looking at. The camera itself (beta integration, recenters
+	// and PEDCAM_SET rates) is left entirely to the engine: writing those values per
+	// frame is what previously killed the mouse look.
+	camera_aim::syncLocalAimToCamera();
 
 	const bool hudHiddenByGame = (pGame && pGame->IsHudHidden());
 	if (auto* pDrawHud = eng::as<bool*>(eng::Sym::CHud_m_Wants_To_Draw_Hud)) {
