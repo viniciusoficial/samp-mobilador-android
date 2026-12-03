@@ -6,6 +6,7 @@
 #include "PlayerPed.h"
 #include "TouchWidgets.h"
 #include "Util.h"
+#include "../Settings.h"
 #include "Engine/PatchRegistry.h"
 #include "Engine/Symbols.h"
 #include "../Addr.h"
