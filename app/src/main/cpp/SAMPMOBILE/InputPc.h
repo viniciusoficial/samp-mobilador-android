@@ -104,6 +104,7 @@ struct FrameSample {
 	bool crouchJustPressed = false;
 	bool crouchHeld = false;
 	bool aimHeld = false;
+	bool mouseAimHeld = false;
 	bool fireHeld = false;
 
 	bool padConnected = false;

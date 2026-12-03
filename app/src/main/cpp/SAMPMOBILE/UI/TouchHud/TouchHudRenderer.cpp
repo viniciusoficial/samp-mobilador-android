@@ -2,6 +2,7 @@
 #include "TouchHudTheme.h"
 
 #include "../ImGuiRenderer.h"
+#include "../../InputPc.h"
 #include "../../L10n.h"
 
 #include <imgui.h>
@@ -952,7 +953,8 @@ void renderTouchHudOverlay(ImGuiRenderer* renderer, const RenderSnapshot& snap)
 	geom.setCapabilities(snap.caps, 0);
 	geom.setRpExpanded(snap.vis.rpExpanded);
 
-	const float globalAlpha = snap.layout.prefs.globalOpacity;
+	const bool physicalMouseSeen = InputPc::diagnostics().mouseEvents > 0;
+	const float globalAlpha = snap.layout.prefs.globalOpacity * (physicalMouseSeen ? 0.18f : 1.0f);
 	const ImU32 shadowCol = rgba(0, 0, 0, globalAlpha * 0.72f);
 
 	// 1) Draw Standard Controls (automatically hidden when snap.caps.rpStripOnly is true)

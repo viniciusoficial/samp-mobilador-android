@@ -441,7 +441,7 @@ void onMouseButton(int androidButton, bool isDown)
 {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	ensureInitialized();
-	if (!g_cfg.keyboardMouseEnabled) return;
+	if (!g_cfg.keyboardMouseEnabled && !Settings::freeCam()) return;
 
 	++g_diag.mouseEvents;
 	std::snprintf(g_diag.lastKeyLabel, sizeof(g_diag.lastKeyLabel), "%s %s",
@@ -672,6 +672,7 @@ FrameSample consumeFrame(float dtSeconds, Context ctx, bool overlayOwnsInput)
 
 	// ---- Triggers / buttons that bypass the action mask ----
 	s.aimHeld = aiming;
+	s.mouseAimHeld = g_mouseRightDown && kmEnabled;
 	// Analogue trigger -> Fire, but the edge must only fire on the transition:
 	// re-asserting it every frame would make the gun shoot every single frame.
 	const bool padFireDown = padEnabled && g_state.padRT >= g_cfg.padTriggerThreshold;

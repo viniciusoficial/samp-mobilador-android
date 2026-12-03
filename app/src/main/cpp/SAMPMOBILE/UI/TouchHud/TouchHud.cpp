@@ -96,6 +96,7 @@ bool g_freeCamAnglesValid = false;
 uint16_t g_freeCamLastMode = 0xffffu;
 float g_freeCamYaw = 0.0f;
 float g_freeCamPitch = 0.0f;
+bool g_mouseAimWasHeld = false;
 
 // Airborne stunt pitch button hysteresis (keeps Up/Down pitch controls visible cleanly over jumps)
 uint64_t g_airborneUntilMs = 0;
@@ -882,6 +883,12 @@ void stepGameFrame()
 		g_touchCombat.stickLR = g_frame.syncLR;
 		g_touchCombat.stickUD = g_frame.syncUD;
 	}
+	// Physical RMB is always a hold-to-aim control: pressing enters aim and
+	// releasing immediately leaves it, independent of the touch HUD toggle mode.
+	if (pcInput.mouseAimHeld || g_mouseAimWasHeld) {
+		g_touchCombat.aimLatch = pcInput.mouseAimHeld;
+	}
+	g_mouseAimWasHeld = pcInput.mouseAimHeld;
 
 	// Fire edge + hold + Stuff item use
 	const bool bFireNow = (bOnFoot || bPassengerDriveBy) && g_frame.fireHeld;
@@ -1110,6 +1117,13 @@ bool queryWidgetTouched(sa::WidgetIDs id, sa::CVector2D* outVec, uint32_t& outRe
 
 	switch (id) {
 		case sa::WidgetIDs::WIDGET_LOOK:
+			// In freecam the persistent mouse controller applies the direction once
+			// after CGame::Process(). Returning the delta here as well makes GTA apply
+			// it a second time and produces visible camera tremor.
+			if (Settings::freeCam()) {
+				outResult = 0;
+				return true;
+			}
 			if (g_frameLookNonZero) {
 				if (outVec) {
 					outVec->x = g_frameLookVecX;
