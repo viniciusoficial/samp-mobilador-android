@@ -399,27 +399,25 @@ void Settings::applyDynamicCameraAndFreeCam()
 {
 	if (!g_saSym) return;
 
-	// 1. Free camera (stock semantics restored after the mouse-look regression).
-	// PEDCAM_SET[n].MaxBetaSpeed (stride 15 floats, entry 9) is the maximum rate the
-	// engine uses to move the follow-ped camera beta, INCLUDING the look delta fed by the
-	// touch/mouse path. Forcing it to 0 removed that rate and made the mouse unable to
-	// turn the camera, so the stock value is used unless the user asks for free camera.
+	// 1. Free Camera (patch PEDCAM_SET[0..2].MaxBetaSpeed and CARCAM_SET[0..5].MaxBetaSpeed)
 	if (auto* pedCamSet = eng::as<float*>(eng::Sym::PEDCAM_SET)) {
 		for (int i = 0; i < 3; ++i) {
 			pedCamSet[i * 15 + 9] = m_freecam ? 0.0f : 0.08f;
 		}
 	}
-	// In vehicles the "Free Camera" option keeps its previous meaning: it disables the
-	// car camera beta slew/auto-centering for players who want a fully manual car cam.
 	if (auto* carCamSet = eng::as<float*>(eng::Sym::CARCAM_SET)) {
 		for (int i = 0; i < 6; ++i) {
 			carCamSet[i * 15 + 9] = m_freecam ? 0.0f : 0.06f;
 			carCamSet[i * 15 + 12] = m_freecam ? 0.0f : 1.0f;
 		}
 	}
-	// The on-foot path never writes BetaSpeed / m_bFixingBeta any more: they carry the
-	// look integration and the native recenter state, and clearing them per frame is what
-	// killed the mouse look. Only the "Free Camera" option may relax MaxBetaSpeed.
+	if (m_freecam && GamePool_FindPlayerPed()) {
+		sa::CCamera& theCam = sa::getTheCamera();
+		for (int i = 0; i < 3; ++i) {
+			theCam.m_aCams[i].BetaSpeed = 0.0f;
+			theCam.m_aCams[i].m_bFixingBeta = false;
+		}
+	}
 
 	// 2. State-specific Camera Sensitivity (On-Foot / In-Vehicle / Aiming)
 	auto* entries = getLiveMobileSettings();

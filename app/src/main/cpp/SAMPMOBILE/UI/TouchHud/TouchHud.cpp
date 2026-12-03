@@ -3,7 +3,6 @@
 #include "../../Client.h"
 #include "../../InputArbiter.h"
 #include "../../Settings.h"
-#include "../../Game/CameraAim.h"
 #include "../../Game/Game.h"
 #include "../../Game/Hooks.h"
 #include "../../Game/Pad.h"
@@ -92,6 +91,11 @@ uint64_t g_airCamHoldUntilMs = 0;
 // Last valid on-foot camera look heading (GTA ped rotation = atan2(-Front.x, Front.y))
 bool g_hasOnFootCamHeading = false;
 float g_lastOnFootCamHeading = 0.0f;
+
+bool g_freeCamAnglesValid = false;
+uint16_t g_freeCamLastMode = 0xffffu;
+float g_freeCamYaw = 0.0f;
+float g_freeCamPitch = 0.0f;
 
 // Airborne stunt pitch button hysteresis (keeps Up/Down pitch controls visible cleanly over jumps)
 uint64_t g_airborneUntilMs = 0;
@@ -769,12 +773,6 @@ void stepGameFrame()
 		g_frame.activeKeyMask |= touch_hud::keyBit(touch_hud::SampKey::Jump);
 	}
 
-	// ---- 0) Nothing writes camera state behind the engine's back ----
-	// The on-foot camera (beta integration, auto-centering rate from PEDCAM_SET and the
-	// native recenters) belongs to the engine; this module only feeds the look delta once
-	// per frame through WIDGET_LOOK below. Writing BetaSpeed / MaxBetaSpeed here is what
-	// previously stopped the mouse from rotating the camera.
-
 	// ---- 1) Camera look deltas & aircraft 360-degree manual orbit ----
 	float extDX = 0.0f;
 	float extDY = 0.0f;
@@ -796,10 +794,30 @@ void stepGameFrame()
 	sa::CCamera& theCam = sa::getTheCamera();
 	const int activeCamIdx = (theCam.m_nActiveCam < 3) ? static_cast<int>(theCam.m_nActiveCam) : 0;
 	sa::CCam& cam = theCam.m_aCams[activeCamIdx];
+	if (!Settings::freeCam()) {
+		g_freeCamAnglesValid = false;
+		g_freeCamLastMode = 0xffffu;
+	}
 
 	// Convert screen pixel deltas to GTA CWidgetRegionLook units (normalized to 1080p height)
 	const float dpiNorm = (screenH > 1.0f) ? (1080.0f / screenH) : 1.0f;
 	constexpr float kPixelToGtaLook = 5.0f;
+	if (Settings::freeCam()) {
+		const uint16_t mode = static_cast<uint16_t>(cam.m_nMode);
+		const float fl = std::sqrt(cam.Front.x * cam.Front.x + cam.Front.y * cam.Front.y + cam.Front.z * cam.Front.z);
+		if (!g_freeCamAnglesValid || g_freeCamLastMode != mode) {
+			if (fl > 0.1f && std::isfinite(fl)) {
+				g_freeCamYaw = std::atan2(cam.Front.y, cam.Front.x);
+				g_freeCamPitch = std::asin(std::clamp(cam.Front.z / fl, -1.0f, 1.0f));
+			}
+			g_freeCamAnglesValid = true;
+			g_freeCamLastMode = mode;
+		}
+		if (std::fabs(rawLookDX) > 0.001f || std::fabs(rawLookDY) > 0.001f) {
+			g_freeCamYaw = touch_hud::wrapAngleRad(g_freeCamYaw - rawLookDX * dpiNorm * 0.0044f);
+			g_freeCamPitch = std::clamp(g_freeCamPitch - rawLookDY * dpiNorm * 0.0032f, -1.30f, 1.30f);
+		}
+	}
 	g_frameLookVecX = std::clamp(rawLookDX * dpiNorm * kPixelToGtaLook, -420.0f, 420.0f);
 	g_frameLookVecY = std::clamp(rawLookDY * dpiNorm * kPixelToGtaLook, -420.0f, 420.0f);
 	g_frameLookNonZero = (std::fabs(g_frameLookVecX) > 0.01f) || (std::fabs(g_frameLookVecY) > 0.01f);
@@ -850,13 +868,6 @@ void stepGameFrame()
 		g_hasOnFootCamHeading = false;
 	}
 
-	// ---- 1d) Aim direction = active camera Front vector (PC free aim) ----
-	// Slaves the local aiming rotation to the camera the player is looking through, so a
-	// shot never leaves along a stale ped heading. Remote peds and vehicles are excluded
-	// inside the module. Runs again after CGame::Process (LifecycleHooks) so the direction
-	// used by the shot is always current.
-	camera_aim::syncLocalAimToCamera();
-
 	// ---- 2) Update unified TouchCombatState (consumed by Pad.cpp & UseGun hooks) ----
 	CPlayerPed* pLocal = pGame ? pGame->FindPlayerPed() : nullptr;
 	const bool bOnFoot = (caps.context == touch_hud::HudContext::OnFoot || caps.context == touch_hud::HudContext::Swimming);
@@ -892,9 +903,7 @@ void stepGameFrame()
 			g_touchCombat.lastAimWeapon = curWep;
 		}
 
-		// PC mouse: hold-to-aim, release-to-stop (right mouse button), regardless of
-		// the touch toggle preference, so the aim state always tracks the button.
-		if (InputPc::mouseDetected() || aimMode == touch_hud::AimMode::Hold) {
+		if (aimMode == touch_hud::AimMode::Hold) {
 			g_touchCombat.aimLatch = g_frame.aimHeld;
 		}
 		else if (g_frame.aimJustPressed) {
@@ -1031,11 +1040,25 @@ bool getLastOnFootCamHeading(float& outHeading)
 	return true;
 }
 
-bool getFrameLookUnits(float& outX, float& outY)
+void applyFreeCamCamera(sa::CCamera& camera)
 {
-	outX = g_frameLookVecX;
-	outY = g_frameLookVecY;
-	return g_frameLookNonZero;
+	if (!Settings::freeCam() || !g_freeCamAnglesValid || camera.m_nActiveCam >= 3) return;
+	sa::CCam& cam = camera.m_aCams[static_cast<int>(camera.m_nActiveCam)];
+	const float distance = std::clamp(cam.m_fCameraDistance > 0.1f ? cam.m_fCameraDistance : 3.0f, 0.55f, 120.0f);
+	const sa::CVector pivot{cam.Source.x + cam.Front.x * distance, cam.Source.y + cam.Front.y * distance, cam.Source.z + cam.Front.z * distance};
+	const float cp = std::cos(g_freeCamPitch);
+	const sa::CVector front{cp * std::cos(g_freeCamYaw), cp * std::sin(g_freeCamYaw), std::sin(g_freeCamPitch)};
+	cam.Front = front;
+	cam.Source = sa::CVector{pivot.x - front.x * distance, pivot.y - front.y * distance, pivot.z - front.z * distance};
+	cam.Alpha = g_freeCamPitch;
+	cam.m_fTrueAlpha = g_freeCamPitch;
+	cam.m_fIdealAlpha = g_freeCamPitch;
+	cam.AlphaSpeed = 0.0f;
+	cam.m_fHorizontalAngle = g_freeCamYaw;
+	cam.m_fTrueBeta = g_freeCamYaw;
+	cam.BetaSpeed = 0.0f;
+	cam.m_bFixingBeta = false;
+	eng::fn::CCam_GetVectorsReadyForRW(&cam);
 }
 
 bool isInteractFJustPressed()
@@ -1243,11 +1266,7 @@ RenderSnapshot captureRenderSnapshot()
 	snap.visible = g_initialized
 		&& !snap.editorOpen
 		&& !g_screenshotHidden.load(std::memory_order_acquire)
-		&& (snap.caps.context != touch_hud::HudContext::Hidden)
-		// PC / hardware mode: keyboard, mouse or gamepad is being used, so the virtual
-		// buttons are not drawn and can never capture hardware input. Touch routing
-		// keeps working, so a real finger still plays.
-		&& !InputPc::isTouchHudSuppressed();
+		&& (snap.caps.context != touch_hud::HudContext::Hidden);
 	return snap;
 }
 

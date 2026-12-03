@@ -8,6 +8,8 @@
 
 class ImGuiRenderer;
 
+namespace sa { class CCamera; }
+
 namespace TouchHud {
 
 // Lifecycle & layout persistence (GameMain thread)
@@ -51,9 +53,9 @@ bool getAircraftCamOrbit(float& outYaw, float& outPitch);
 // Last valid on-foot camera look heading (GTA ped rotation radians, GameMain thread only)
 bool getLastOnFootCamHeading(float& outHeading);
 
-// Camera look units fed to WIDGET_LOOK this frame (0,0 when the camera did not move).
-// Used by the optional camera/aim diagnostics in Game/CameraAim.cpp.
-bool getFrameLookUnits(float& outX, float& outY);
+// Reapplies the orientation accumulated by mouse/touch while /freecam is active.
+// Called after CGame::Process() so GTA cannot auto-center the camera again.
+void applyFreeCamCamera(sa::CCamera& camera);
 
 // Edge helpers for Pad.cpp hooks (GameMain thread, scoped strictly to current logic frame)
 bool isInteractFJustPressed();

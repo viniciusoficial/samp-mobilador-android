@@ -139,7 +139,6 @@ SYM_FN(CBulletInfo_Update, "_ZN11CBulletInfo6UpdateEv", void, Required) // CBull
 SYM_FN(CCam_GetVectorsReadyForRW, "_ZN4CCam20GetVectorsReadyForRWEv", void, Required) // CCam::GetVectorsReadyForRW()
 SYM_FN(CCam_Process_AimWeapon, "_ZN4CCam17Process_AimWeaponERK7CVectorfff", void, Required) // CCam::Process_AimWeapon(CVector const&, float, float, float)
 SYM_FN(CCam_Process_FollowCar_SA, "_ZN4CCam20Process_FollowCar_SAERK7CVectorfffb", void, Required) // CCam::Process_FollowCar_SA(CVector const&, float, float, float, bool)
-SYM_FN(CCam_Process_FollowPed_SA, "_ZN4CCam20Process_FollowPed_SAERK7CVectorfffb", void, Required) // CCam::Process_FollowPed_SA(CVector const&, float, float, float, bool)
 SYM_FN(CCam_Process_M16_1stPerson, "_ZN4CCam21Process_M16_1stPersonERK7CVectorfff", void, Required) // CCam::Process_M16_1stPerson(CVector const&, float, float, float)
 SYM_FN(CCam_Process_Rocket, "_ZN4CCam14Process_RocketERK7CVectorfffb", void, Required) // CCam::Process_Rocket(CVector const&, float, float, float, bool)
 SYM_FN(CCamera_CameraColDetAndReact, "_ZN7CCamera20CameraColDetAndReactEP7CVectorS1_", void, Required) // CCamera::CameraColDetAndReact(CVector*, CVector*)
