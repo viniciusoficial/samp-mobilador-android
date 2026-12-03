@@ -53,6 +53,9 @@ bool getAircraftCamOrbit(float& outYaw, float& outPitch);
 // Last valid on-foot camera look heading (GTA ped rotation radians, GameMain thread only)
 bool getLastOnFootCamHeading(float& outHeading);
 
+// Look units calculados no frame atual, compartilhados com hooks de câmera.
+bool getFrameLookUnits(float& outX, float& outY);
+
 // Reapplies the orientation accumulated by mouse/touch while /freecam is active.
 // Called after CGame::Process() so GTA cannot auto-center the camera again.
 void applyFreeCamCamera(sa::CCamera& camera);

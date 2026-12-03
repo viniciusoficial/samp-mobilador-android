@@ -1040,6 +1040,13 @@ bool getLastOnFootCamHeading(float& outHeading)
 	return true;
 }
 
+bool getFrameLookUnits(float& outX, float& outY)
+{
+	outX = g_frameLookVecX;
+	outY = g_frameLookVecY;
+	return g_frameLookNonZero;
+}
+
 void applyFreeCamCamera(sa::CCamera& camera)
 {
 	if (!Settings::freeCam() || !g_freeCamAnglesValid || camera.m_nActiveCam >= 3) return;
