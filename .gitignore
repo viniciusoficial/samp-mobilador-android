@@ -1,0 +1,9 @@
+.gradle/
+local.properties
+build/
+*/build/
+*.iml
+.idea/
+.DS_Store
+backend/php-api/config.php
+backend/php-api/data/messages.json

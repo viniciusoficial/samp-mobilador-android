@@ -1,4 +1,3 @@
-
 name: Build APK
 
 on:
@@ -12,73 +11,55 @@ permissions:
 
 jobs:
   build:
+    name: Build debug APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
-      - name: Cache Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Install Android build tools
+      - name: Install Android SDK 35
         run: |
           sdkmanager --install \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;26.2.11394342" \
-            "cmake;3.22.1"
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: |
-          bash ./gradlew \
-            --build-cache \
-            --parallel \
-            --max-workers=2 \
-            assembleDebug \
-            -PskipGtasaCheck=true
+        run: ./gradlew --build-cache --parallel --max-workers=2 assembleDebug --stacktrace
 
-
-      - name: Locate generated APKs
-        if: success()
+      - name: Locate generated APK
         id: locate
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p apk-output
-
-          echo "Procurando APKs..."
-
-          find build/app/outputs/apk -type f -name "*.apk" \
-            -exec cp {} apk-output/ \; 2>/dev/null || true
-
+          find . -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} apk-output/ \;
           echo "APKs encontrados:"
-          ls -lh apk-output/
+          ls -lh apk-output
+          test -n "$(find apk-output -maxdepth 1 -type f -name '*.apk' -print -quit)"
 
-          if [ -z "$(ls -A apk-output/)" ]; then
-            echo "APK não encontrado. Procurando no projeto inteiro..."
-            find . -type f -name "*.apk" -print
-            exit 1
-          fi
-
-
-
-      - name: Upload APK
-        if: success() && steps.locate.outcome == 'success'
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GTA-2.11-debug-${{ github.sha }}
+          name: tecnochat-debug-${{ github.sha }}
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-
