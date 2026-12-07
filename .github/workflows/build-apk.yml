@@ -190,12 +190,7 @@ jobs:
           ./gradlew --version
 
       # Download and resolve project dependencies
-      - name: Resolve Gradle dependencies
-        run: |
-          ./gradlew \
-            --no-daemon \
-            --stacktrace \
-            help
+
 
       # Compile APK
       - name: Build Debug APK
