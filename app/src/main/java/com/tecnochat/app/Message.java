@@ -34,8 +34,21 @@ public class Message {
     }
 
     public String preview() {
+        if (fileName != null && !fileName.isEmpty()) {
+            String tipo = kindLabel();
+            if (body != null && !body.isEmpty()) return tipo + ": " + body;
+            return tipo + ": " + fileName;
+        }
         if (body != null && !body.isEmpty()) return body;
-        if (fileName != null && !fileName.isEmpty()) return fileName;
         return "Anexo";
+    }
+
+    public String kindLabel() {
+        if ("imagem".equalsIgnoreCase(kind) || "photo".equalsIgnoreCase(kind)) return "Foto";
+        if ("video".equalsIgnoreCase(kind)) return "Vídeo";
+        if ("audio".equalsIgnoreCase(kind) || "voice".equalsIgnoreCase(kind)) return "Áudio";
+        if ("pdf".equalsIgnoreCase(kind)) return "PDF";
+        if (fileName != null && !fileName.isEmpty()) return "Arquivo";
+        return "Mensagem";
     }
 }

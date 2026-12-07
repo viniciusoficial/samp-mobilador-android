@@ -51,5 +51,11 @@ public class ApiClient {
     }
     private void field(OutputStream out, String boundary, String name, String value) throws IOException { out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").getBytes(StandardCharsets.UTF_8)); }
     public boolean health() throws Exception { fetchMessages(0); return true; }
+    public boolean isGroupLocked() throws Exception {
+        String url = baseUrl + "/grupos.php?codigo=" + URLEncoder.encode(groupCode, "UTF-8");
+        HttpURLConnection c = open(url, "GET");
+        JSONObject root = new JSONObject(checked(c));
+        return root.optBoolean("bloqueado", false);
+    }
     public static String displayName(ContentResolver r, Uri u) { String n = "anexo"; try (Cursor c = r.query(u, null, null, null, null)) { if (c != null && c.moveToFirst()) { int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) n = c.getString(i); } } catch (Exception ignored) {} return n; }
 }

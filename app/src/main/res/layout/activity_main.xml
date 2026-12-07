@@ -30,8 +30,9 @@
         <TextView android:id="@+id/cancelReply" android:layout_width="42dp" android:layout_height="42dp" android:gravity="center" android:text="✕" android:textSize="18sp" android:textColor="@color/muted" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="7dp" android:paddingTop="6dp" android:paddingEnd="7dp" android:paddingBottom="8dp" android:gravity="center_vertical" android:background="@color/composer_bg">
-        <TextView android:id="@+id/attach" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="📎" android:textSize="25sp" android:contentDescription="Anexar" />
+        <TextView android:id="@+id/attach" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="📎" android:textSize="25sp" android:contentDescription="Anexar qualquer arquivo" />
         <TextView android:id="@+id/camera" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="📷" android:textSize="24sp" android:contentDescription="Câmera" />
+        <TextView android:id="@+id/audio" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="🎤" android:textSize="23sp" android:contentDescription="Enviar áudio" />
         <EditText android:id="@+id/messageInput" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:maxLines="4" android:inputType="textCapSentences|textMultiLine" android:hint="Digite a resposta…" android:textColor="@color/text_primary" android:textColorHint="@color/muted" android:textSize="16sp" android:background="@drawable/bg_input" />
         <TextView android:id="@+id/send" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginStart="6dp" android:gravity="center" android:text="➤" android:textColor="@android:color/white" android:textSize="23sp" android:background="@drawable/bg_send" android:contentDescription="Enviar" />
     </LinearLayout>
