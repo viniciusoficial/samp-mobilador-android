@@ -6,31 +6,31 @@ public class Message {
     public long id;
     public long telegramMessageId;
     public String senderName = "Telegram";
-    public String senderInitials = "?";
     public String body = "";
     public String kind = "text";
-    public String fileName;
-    public String fileUrl;
+    public String fileName = "";
+    public String fileUrl = "";
     public String createdAt = "";
     public long replyToId;
-    public String replyToPreview;
+    public String replyToPreview = "";
     public boolean isMine;
 
-    public static Message fromJson(JSONObject json) {
-        Message message = new Message();
-        message.id = json.optLong("id");
-        message.telegramMessageId = json.optLong("telegramMessageId");
-        message.senderName = json.optString("senderName", "Telegram");
-        message.senderInitials = json.optString("senderInitials", "?");
-        message.body = json.optString("body", "");
-        message.kind = json.optString("kind", "text");
-        message.fileName = json.optString("fileName", null);
-        message.fileUrl = json.optString("fileUrl", null);
-        message.createdAt = json.optString("createdAt", "");
-        message.replyToId = json.optLong("replyToId", 0);
-        message.replyToPreview = json.optString("replyToPreview", null);
-        message.isMine = json.optBoolean("isMine", false);
-        return message;
+    public static Message fromJson(JSONObject json, String baseUrl) {
+        Message m = new Message();
+        m.id = json.optLong("id", json.optLong("tg_id", 0));
+        m.telegramMessageId = json.optLong("tg_id", m.id);
+        m.senderName = json.optString("de", json.optString("senderName", "Telegram"));
+        m.body = json.optString("texto", json.optString("body", ""));
+        m.kind = json.optString("tipo", json.optString("kind", "text"));
+        m.fileName = json.optString("nome", json.optString("fileName", ""));
+        m.createdAt = json.optString("hora", json.optString("createdAt", ""));
+        m.replyToId = json.optLong("responde_a_tg", json.optLong("replyToId", 0));
+        m.replyToPreview = json.optString("responde_a_preview", json.optString("replyToPreview", ""));
+        String file = json.optString("arquivo", "");
+        if (!file.isEmpty()) m.fileUrl = baseUrl.replaceAll("/$", "") + "/uploads/" + file;
+        String direction = json.optString("direcao", "");
+        m.isMine = "tecnico".equalsIgnoreCase(direction) || "saida".equalsIgnoreCase(direction) || json.optBoolean("isMine", false);
+        return m;
     }
 
     public String preview() {

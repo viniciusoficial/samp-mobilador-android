@@ -11,70 +11,51 @@ permissions:
 
 jobs:
   build:
-    name: Compilar APK Java
+    name: Build debug APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar código
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Configurar Java 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Configurar Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: ""
 
-      - name: Instalar SDK Android 35
-        shell: bash
+      - name: Install Android SDK 35
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
 
-      - name: Configurar Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Dar permissão ao Gradle Wrapper
+      - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Compilar APK Debug
-        run: |
-          ./gradlew \
-            --no-daemon \
-            --stacktrace \
-            --build-cache \
-            --max-workers=2 \
-            assembleDebug
+      - name: Build debug APK
+        run: ./gradlew --build-cache --parallel --max-workers=2 assembleDebug --stacktrace
 
-      - name: Verificar APK gerado
+      - name: Locate generated APK
+        id: locate
         shell: bash
         run: |
-          set -e
-
-          echo "Procurando APK..."
-
-          find app/build/outputs/apk \
-            -type f \
-            -name "*.apk" \
-            -print
-
-          test -n "$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)"
-
-      - name: Preparar APK para download
-        shell: bash
-        run: |
+          set -euo pipefail
           mkdir -p apk-output
-          cp app/build/outputs/apk/debug/*.apk apk-output/
+          find . -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} apk-output/ \;
+          echo "APKs encontrados:"
+          ls -lh apk-output
+          test -n "$(find apk-output -maxdepth 1 -type f -name '*.apk' -print -quit)"
 
-      - name: Enviar APK como Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: tecnochat-debug-${{ github.sha }}

@@ -4,4 +4,7 @@
     <color name="teal_accent">#2AA39A</color>
     <color name="screen_bg">#F6FAFA</color>
     <color name="ink">#12313D</color>
+    <color name="text_primary">#12313D</color>
+    <color name="muted">#6C8188</color>
+    <color name="composer_bg">#FFFFFF</color>
 </resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_marginEnd="10dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:orientation="vertical" android:padding="11dp" android:background="@drawable/bg_incoming">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <TextView android:id="@+id/sender" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textStyle="bold" android:textColor="@color/teal_primary" android:textSize="13sp" />
+        <TextView android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="10sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/referenced" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:padding="7dp" android:textColor="@color/muted" android:textSize="11sp" android:visibility="gone" android:background="@drawable/bg_reply" />
+    <TextView android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:textColor="@color/text_primary" android:textSize="15sp" android:textIsSelectable="true" />
+    <TextView android:id="@+id/attachment" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:textColor="@color/teal_primary" android:textSize="13sp" android:visibility="gone" />
+    <Button android:id="@+id/reply" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_gravity="end" android:layout_marginTop="4dp" android:minWidth="0dp" android:text="Responder" android:textAllCaps="false" android:textSize="12sp" android:visibility="gone" />
+</LinearLayout>
