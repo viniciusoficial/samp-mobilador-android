@@ -42,7 +42,15 @@ public class MainActivity extends AppCompatActivity implements MessageAdapter.Li
     private void quick(String text){input.setText(text);input.setSelection(input.length());input.requestFocus();((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);}
     private void requestNotificationPermission(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);}
     private void configure(){SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);String u=p.getString(URL_KEY,"");String k=p.getString(ACCESS_KEY,"");if(!u.isEmpty()&&!k.isEmpty()){api=new ApiClient(u,k);startSyncService();sync(false);}else status.setText("offline");}
-    private void startSyncService(){Intent i=new Intent(this,ChatSyncService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}
+    private void startSyncService(){
+        Intent i=new Intent(this,ChatSyncService.class);
+        try {
+            if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
+        } catch (RuntimeException ignored) {
+            // Alguns fabricantes bloqueiam o início do serviço em segundo plano.
+            // O chat continua funcionando enquanto a Activity estiver aberta.
+        }
+    }
     private void sync(boolean incremental){if(api==null)return;long after=incremental&&!adapter.getMessages().isEmpty()?adapter.getMessages().get(adapter.getItemCount()-1).id:0;executor.execute(()->{try{List<Message> got=api.fetchMessages(after);runOnUiThread(()->{if(after==0)adapter.replace(got);else if(!got.isEmpty())adapter.append(got);empty.setVisibility(adapter.getItemCount()==0?View.VISIBLE:View.GONE);status.setText("online");if(!got.isEmpty())list.scrollToPosition(adapter.getItemCount()-1);});}catch(Exception e){runOnUiThread(()->status.setText("sem conexão"));}});}
     @Override protected void onResume(){super.onResume();immersive();if(api!=null)sync(true);}
     private void sendText(){String text=input.getText().toString().trim();if(text.isEmpty())return;if(api==null){settings();return;}long reply=replyTo==null?0:replyTo.id;input.setEnabled(false);executor.execute(()->{try{Message m=api.sendText(text,reply);runOnUiThread(()->{adapter.append(Collections.singletonList(m));empty.setVisibility(View.GONE);input.setText("");input.setEnabled(true);clearReply();list.scrollToPosition(adapter.getItemCount()-1);});}catch(Exception e){runOnUiThread(()->{input.setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}});}

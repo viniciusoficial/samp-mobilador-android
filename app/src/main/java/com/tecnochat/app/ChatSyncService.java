@@ -26,7 +26,19 @@ public class ChatSyncService extends Service {
     private static final int SERVICE_NOTIFICATION = 41;
     private ScheduledExecutorService scheduler;
 
-    @Override public void onCreate() { super.onCreate(); createChannels(); startForeground(SERVICE_NOTIFICATION, serviceNotification()); scheduler = Executors.newSingleThreadScheduledExecutor(); scheduler.scheduleWithFixedDelay(this::sync, 1, 5, TimeUnit.SECONDS); }
+    @Override public void onCreate() {
+        super.onCreate();
+        try {
+            createChannels();
+            startForeground(SERVICE_NOTIFICATION, serviceNotification());
+        } catch (RuntimeException e) {
+            // Se o fabricante bloquear o Foreground Service, não derruba o app.
+            stopSelf();
+            return;
+        }
+        scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleWithFixedDelay(this::sync, 1, 5, TimeUnit.SECONDS);
+    }
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
     private void sync() {
         try {
