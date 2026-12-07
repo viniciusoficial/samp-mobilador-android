@@ -106,7 +106,22 @@ jobs:
           java-version: ${{ steps.versions.outputs.java }}
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+  uses: android-actions/setup-android@v3
+  with:
+    packages: ''
+    log-accepted-android-sdk-licenses: false
+
+- name: Install Android SDK dependencies
+  shell: bash
+  run: |
+    set -euo pipefail
+
+    yes | sdkmanager --licenses
+
+    sdkmanager --install \
+      "platform-tools" \
+      "platforms;android-35" \
+      "build-tools;35.0.0"
 
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
