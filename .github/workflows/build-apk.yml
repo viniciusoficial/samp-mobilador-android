@@ -1,5 +1,4 @@
-
-name: Build APK
+name: Compilar APK Android
 
 on:
   push:
@@ -16,283 +15,57 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
 
     steps:
-      # Checkout
-      - name: Checkout repository
+      - name: Baixar código
         uses: actions/checkout@v4
 
-      # Detect Android configuration
-      - name: Detect Android configuration
-        id: config
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          import re
-          import os
-
-          names = {
-              "build.gradle",
-              "build.gradle.kts",
-              "settings.gradle",
-              "settings.gradle.kts",
-              "gradle.properties",
-              "libs.versions.toml"
-          }
-
-          files = [
-              p for p in pathlib.Path(".").rglob("*")
-              if p.is_file()
-              and p.name in names
-              and ".gradle" not in p.parts
-              and "build" not in p.parts
-          ]
-
-          content = "\n".join(
-              p.read_text(errors="ignore") for p in files
-          )
-
-          def detect(pattern):
-              match = re.search(pattern, content, re.I | re.M)
-              return match.group(1).strip() if match else ""
-
-          agp = detect(
-              r'com\.android\.tools\.build:gradle:([0-9.]+)'
-          )
-
-          if not agp:
-              agp = detect(
-                  r'id\s*\(\s*["\']com\.android\.(?:application|library)["\']'
-                  r'\s*\)\s*version\s*["\']([^"\']+)'
-              )
-
-          if not agp:
-              agp = detect(
-                  r'id\s*["\']com\.android\.(?:application|library)["\']'
-                  r'\s+version\s+["\']([^"\']+)'
-              )
-
-          if not agp:
-              agp = detect(
-                  r'com\.android\.(?:application|library)'
-                  r'\s+version\s+["\']([^"\']+)'
-              )
-
-          java = "17"
-
-          if agp:
-              try:
-                  major = int(agp.split(".")[0])
-                  if major <= 7:
-                      java = "11"
-              except ValueError:
-                  pass
-
-          compile_sdk = detect(
-              r'compileSdk(?:Version)?\s*(?:=\s*)?(\d+)'
-          )
-
-          build_tools = detect(
-              r'buildToolsVersion\s*(?:=\s*)?["\']([^"\']+)'
-          )
-
-          ndk = detect(
-              r'ndkVersion\s*(?:=\s*)?["\']([^"\']+)'
-          )
-
-          cmake = detect(
-              r'cmake\s*\{[^}]*?version\s*(?:=\s*)?["\']([^"\']+)'
-          )
-
-          if not compile_sdk:
-              compile_sdk = "35"
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"java={java}\n")
-              f.write(f"compile_sdk={compile_sdk}\n")
-              f.write(f"build_tools={build_tools}\n")
-              f.write(f"ndk={ndk}\n")
-              f.write(f"cmake={cmake}\n")
-
-          print("AGP:", agp or "not detected")
-          print("Java:", java)
-          print("Compile SDK:", compile_sdk)
-          print("Build Tools:", build_tools or "automatic")
-          print("NDK:", ndk or "not declared")
-          print("CMake:", cmake or "not declared")
-          PY
-
-      # Setup Java
-      - name: Set up Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ steps.config.outputs.java }}
+          java-version: '17'
           cache: gradle
 
-      # Setup Android SDK
-      - name: Set up Android SDK
+      - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
-      # Install Android SDK dependencies
-      - name: Install Android SDK dependencies
-        shell: bash
-        env:
-          COMPILE_SDK: ${{ steps.config.outputs.compile_sdk }}
-          BUILD_TOOLS: ${{ steps.config.outputs.build_tools }}
-          NDK_VERSION: ${{ steps.config.outputs.ndk }}
-          CMAKE_VERSION: ${{ steps.config.outputs.cmake }}
-        run: |
-          set -euo pipefail
-
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
-          if [[ -z "$SDK_ROOT" ]]; then
-            echo "ERROR: Android SDK directory not found."
-            exit 1
-          fi
-
-          echo "Android SDK: $SDK_ROOT"
-
-          # Locate sdkmanager
-          SDKMANAGER=""
-
-          if [[ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          elif command -v sdkmanager >/dev/null 2>&1; then
-            SDKMANAGER="$(command -v sdkmanager)"
-          else
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
-              -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
-          fi
-
-          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "ERROR: sdkmanager not found."
-            echo "SDK directory contents:"
-            ls -la "$SDK_ROOT"
-            exit 1
-          fi
-
-          echo "Using sdkmanager: $SDKMANAGER"
-
-          "$SDKMANAGER" --version
-
-          # Accept Android SDK licenses
-          yes | "$SDKMANAGER" \
-            --sdk_root="$SDK_ROOT" \
-            --licenses >/dev/null || true
-
-          # Required packages
-          PACKAGES=(
-            "platform-tools"
-            "platforms;android-$COMPILE_SDK"
-          )
-
-          if [[ -n "$BUILD_TOOLS" ]]; then
-            PACKAGES+=("build-tools;$BUILD_TOOLS")
-          fi
-
-          if [[ -n "$NDK_VERSION" ]]; then
-            PACKAGES+=("ndk;$NDK_VERSION")
-          fi
-
-          if [[ -n "$CMAKE_VERSION" ]]; then
-            PACKAGES+=("cmake;$CMAKE_VERSION")
-          fi
-
-          echo "Packages to install:"
-          printf '%s\n' "${PACKAGES[@]}"
-
-          # Install packages
-          "$SDKMANAGER" \
-            --sdk_root="$SDK_ROOT" \
-            --install \
-            "${PACKAGES[@]}"
-
-          echo "Android SDK installation completed."
-
-      # Validate Gradle Wrapper
-      - name: Validate Gradle Wrapper
+      - name: Instalar SDK usado pelo projeto
         shell: bash
         run: |
           set -euo pipefail
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
 
-          if [[ ! -f gradlew ]]; then
-            echo "ERROR: gradlew not found in repository root."
-            exit 1
-          fi
-
-          if [[ ! -f gradle/wrapper/gradle-wrapper.properties ]]; then
-            echo "ERROR: Gradle wrapper properties not found."
-            exit 1
-          fi
-
-          chmod +x gradlew
-
-          echo "Gradle version:"
+      - name: Preparar Gradle Wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
           ./gradlew --version
 
-      # Build APK
-      - name: Build Debug APK
+      - name: Compilar APK debug
+        shell: bash
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace clean assembleDebug
+
+      - name: Verificar APK gerado
         shell: bash
         run: |
           set -euo pipefail
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
-          ./gradlew \
-            --no-daemon \
-            --build-cache \
-            --stacktrace \
-            assembleDebug
-
-      # Locate generated APK files
-      - name: Locate APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p apk-output
-
-          count=0
-
-          while IFS= read -r -d '' apk; do
-            relative="${apk#./}"
-            destination="apk-output/$relative"
-
-            mkdir -p "$(dirname "$destination")"
-            cp "$apk" "$destination"
-
-            echo "Found APK: $apk"
-
-            count=$((count + 1))
-          done < <(
-            find . \
-              -type f \
-              -name '*.apk' \
-              -path '*/build/outputs/apk/*' \
-              -not -path '*/.gradle/*' \
-              -not -path './apk-output/*' \
-              -print0
-          )
-
-          if [[ "$count" -eq 0 ]]; then
-            echo "ERROR: No APK was generated."
-            exit 1
-          fi
-
-          echo "Total APKs generated: $count"
-
-          find apk-output -type f -name '*.apk'
-
-      # Upload APK
-      - name: Upload APK artifact
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-debug-${{ github.sha }}
-          path: apk-output/
+          name: tecnochat-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
           compression-level: 0
