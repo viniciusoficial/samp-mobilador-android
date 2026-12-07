@@ -1,10 +1,20 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TecnoChat" parent="android:style/Theme.Material.Light.NoActionBar">
+
+    <style name="Theme.TecnoChat"
+        parent="Theme.AppCompat.Light.NoActionBar">
+
         <item name="android:fontFamily">sans</item>
+
+        <item name="colorAccent">@color/teal_accent</item>
         <item name="android:colorAccent">@color/teal_accent</item>
-        <item name="android:navigationBarColor">@color/screen_bg</item>
+
         <item name="android:statusBarColor">@color/screen_bg</item>
+        <item name="android:navigationBarColor">@color/screen_bg</item>
+
         <item name="android:windowLightStatusBar">true</item>
+
     </style>
+
 </resources>
