@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="teal_primary">#164E63</color>
-    <color name="teal_accent">#2AA39A</color>
-    <color name="screen_bg">#F6FAFA</color>
-    <color name="ink">#12313D</color>
-    <color name="text_primary">#12313D</color>
-    <color name="muted">#6C8188</color>
-    <color name="composer_bg">#FFFFFF</color>
+    <color name="chat_green">#0B6B5D</color>
+    <color name="teal_primary">#0B6B5D</color>
+    <color name="teal_accent">#25D366</color>
+    <color name="chat_bg">#EFEAE2</color>
+    <color name="screen_bg">#EFEAE2</color>
+    <color name="ink">#111111</color>
+    <color name="text_primary">#111111</color>
+    <color name="muted">#667781</color>
+    <color name="composer_bg">#F0F2F5</color>
 </resources>
