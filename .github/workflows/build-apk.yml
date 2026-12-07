@@ -1,4 +1,3 @@
-
 name: Build APK
 
 on:
@@ -10,230 +9,56 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build Android APK
+    name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
 
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      # Detecta as configurações declaradas pelo projeto
-      - name: Detect Android configuration
-        id: config
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          import re
-          import os
-
-          files = [
-              p for p in pathlib.Path(".").rglob("*")
-              if p.is_file()
-              and p.name in {
-                  "build.gradle", "build.gradle.kts",
-                  "settings.gradle", "settings.gradle.kts",
-                  "gradle.properties", "libs.versions.toml"
-              }
-              and ".gradle" not in p.parts
-              and "build" not in p.parts
-          ]
-
-          content = "\n".join(
-              p.read_text(errors="ignore") for p in files
-          )
-
-          def detect(pattern):
-              m = re.search(pattern, content, re.I | re.M)
-              return m.group(1) if m else ""
-
-          # Android Gradle Plugin
-          agp = detect(
-              r'com\.android\.tools\.build:gradle:([0-9.]+)'
-          )
-
-          if not agp:
-              agp = detect(
-                  r'id\s*\(\s*["\']com\.android\.(?:application|library)["\']'
-                  r'\s*\)\s*version\s*["\']([^"\']+)'
-              )
-
-          if not agp:
-              agp = detect(
-                  r'com\.android\.(?:application|library)'
-                  r'\s+version\s+["\']([^"\']+)'
-              )
-
-          # Java selection: don't downgrade modern AGP
-          java = "17"
-          if agp:
-              major = int(agp.split(".")[0])
-              if major <= 4:
-                  java = "11"
-
-          # SDK
-          compile_sdk = detect(
-              r'compileSdk(?:Version)?\s*(?:=\s*)?(\d+)'
-          )
-
-          build_tools = detect(
-              r'buildToolsVersion\s*(?:=\s*)?["\']([^"\']+)'
-          )
-
-          ndk = detect(
-              r'ndkVersion\s*(?:=\s*)?["\']([^"\']+)'
-          )
-
-          # CMake: only read externalNativeBuild block
-          cmake = ""
-          native = re.search(
-              r'cmake\s*\{[^}]*?version\s*(?:=\s*)?["\']([^"\']+)',
-              content,
-              re.S
-          )
-          if native:
-              cmake = native.group(1)
-
-          # Gradle JVM compatibility
-          gradle_jvm = detect(
-              r'org\.gradle\.java\.home\s*=\s*(.+)'
-          )
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"java={java}\n")
-              f.write(f"compile_sdk={compile_sdk}\n")
-              f.write(f"build_tools={build_tools}\n")
-              f.write(f"ndk={ndk}\n")
-              f.write(f"cmake={cmake}\n")
-
-          print("AGP:", agp or "não detectado")
-          print("Java:", java)
-          print("compileSdk:", compile_sdk or "não detectado")
-          print("Build Tools:", build_tools or "automático")
-          print("NDK:", ndk or "não declarado")
-          print("CMake:", cmake or "não declarado")
-          PY
-
-      # Java
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ steps.config.outputs.java }}
+          java-version: '17'
 
-      # Android SDK without the obsolete "tools" package
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: ''
 
-      # Install only required SDK packages
-      - name: Install Android SDK dependencies
-        shell: bash
-        env:
-          COMPILE_SDK: ${{ steps.config.outputs.compile_sdk }}
-          BUILD_TOOLS: ${{ steps.config.outputs.build_tools }}
-          NDK_VERSION: ${{ steps.config.outputs.ndk }}
-          CMAKE_VERSION: ${{ steps.config.outputs.cmake }}
+      - name: Install Android SDK 35
         run: |
-          set -euo pipefail
-
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
           yes | sdkmanager --licenses >/dev/null || true
 
-          PACKAGES=("platform-tools")
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-          if [[ -n "$COMPILE_SDK" ]]; then
-            PACKAGES+=("platforms;android-$COMPILE_SDK")
-          fi
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
 
-          if [[ -n "$BUILD_TOOLS" ]]; then
-            PACKAGES+=("build-tools;$BUILD_TOOLS")
-          fi
+      - name: Build debug APK
+        run: ./gradlew --build-cache --parallel --max-workers=2 assembleDebug --stacktrace
 
-          if [[ -n "$NDK_VERSION" ]]; then
-            PACKAGES+=("ndk;$NDK_VERSION")
-          fi
-
-          if [[ -n "$CMAKE_VERSION" ]]; then
-            PACKAGES+=("cmake;$CMAKE_VERSION")
-          fi
-
-          echo "Installing: ${PACKAGES[*]}"
-
-          sdkmanager --install "${PACKAGES[@]}"
-
-      # Gradle wrapper validation
-      - name: Validate Gradle Wrapper
+      - name: Locate generated APK
+        id: locate
         shell: bash
         run: |
           set -euo pipefail
-
-          if [[ ! -f gradlew ]]; then
-            echo "ERROR: gradlew não encontrado na raiz."
-            exit 1
-          fi
-
-          chmod +x gradlew
-
-          if [[ ! -f gradle/wrapper/gradle-wrapper.properties ]]; then
-            echo "ERROR: gradle-wrapper.properties não encontrado."
-            exit 1
-          fi
-
-          ./gradlew --version
-
-      # Download and resolve project dependencies
-      - name: Resolve Gradle dependencies
-        run: |
-          ./gradlew \
-            --no-daemon \
-            --stacktrace \
-            help
-
-      # Compile APK
-      - name: Build Debug APK
-        run: |
-          ./gradlew \
-            --no-daemon \
-            --build-cache \
-            --stacktrace \
-            assembleDebug
-
-      # Find generated APK files
-      - name: Locate APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
           mkdir -p apk-output
-
-          find . \
-            -type f \
-            -name '*.apk' \
-            -path '*/build/outputs/apk/*' \
-            -not -path '*/.gradle/*' \
-            -exec cp {} apk-output/ \;
-
-          echo "Generated APKs:"
+          find . -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} apk-output/ \;
+          echo "APKs encontrados:"
           ls -lh apk-output
+          test -n "$(find apk-output -maxdepth 1 -type f -name '*.apk' -print -quit)"
 
-          if ! find apk-output -name '*.apk' -print -quit | grep -q .; then
-            echo "ERROR: Nenhum APK foi gerado."
-            exit 1
-          fi
-
-      # Upload APK
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-debug-${{ github.sha }}
+          name: tecnochat-debug-${{ github.sha }}
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 14

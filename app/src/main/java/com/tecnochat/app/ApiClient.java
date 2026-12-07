@@ -21,13 +21,14 @@ import java.util.UUID;
 public class ApiClient {
     private final String baseUrl;
     private final String accessKey;
-    public ApiClient(String baseUrl, String accessKey) { this.baseUrl = normalize(baseUrl); this.accessKey = accessKey.trim(); }
+    private final String groupCode;
+    public ApiClient(String baseUrl, String accessKey, String groupCode) { this.baseUrl = normalize(baseUrl); this.accessKey = accessKey.trim(); this.groupCode = groupCode == null ? "" : groupCode.trim(); }
     private static String normalize(String value) { String v = value.trim(); while (v.endsWith("/")) v = v.substring(0, v.length() - 1); return v; }
     public String baseUrl() { return baseUrl; }
     private HttpURLConnection open(String url, String method) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(25000);
-        c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("X-API-Key", accessKey); c.setDoInput(true); return c;
+        c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("X-API-Key", accessKey); if (!groupCode.isEmpty()) c.setRequestProperty("X-Group-Code", groupCode); c.setDoInput(true); return c;
     }
     private String read(HttpURLConnection c) throws IOException { InputStream in = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream(); if (in == null) return ""; try (InputStream i = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) { byte[] b = new byte[8192]; int n; while ((n = i.read(b)) != -1) out.write(b, 0, n); return out.toString(StandardCharsets.UTF_8.name()); } }
     private String checked(HttpURLConnection c) throws Exception { String text = read(c); int code = c.getResponseCode(); if (code < 200 || code >= 300) throw new Exception("HTTP " + code + ": " + (text.isEmpty() ? "erro na API" : text)); return text; }

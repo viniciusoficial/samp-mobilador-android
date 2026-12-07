@@ -17,8 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 public class ChatSyncService extends Service {
     public static final String PREFS = "tecno_chat_preferences";
-    private static final String URL_KEY = "api_url";
-    private static final String ACCESS_KEY = "access_key";
+    private static final String GROUP_KEY = "group_code";
     private static final String LAST_ID = "last_sync_id";
     private static final String INITIALIZED = "sync_initialized";
     private static final String SERVICE_CHANNEL = "tecno_sync_service";
@@ -42,8 +41,8 @@ public class ChatSyncService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
     private void sync() {
         try {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE); String url = p.getString(URL_KEY, ""); String key = p.getString(ACCESS_KEY, ""); if (url.isEmpty() || key.isEmpty()) return;
-            long last = p.getLong(LAST_ID, 0); List<Message> incoming = new ApiClient(url, key).fetchMessages(last); if (incoming.isEmpty()) return;
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE); String group = p.getString(GROUP_KEY, ""); if (group.isEmpty()) return;
+            long last = p.getLong(LAST_ID, 0); List<Message> incoming = new ApiClient(AppConfig.API_URL, AppConfig.API_KEY, group).fetchMessages(last); if (incoming.isEmpty()) return;
             boolean first = !p.getBoolean(INITIALIZED, false); long max = last;
             for (Message m : incoming) { if (m.id > max) max = m.id; if (!first && !m.isMine) notifyMessage(m); }
             p.edit().putLong(LAST_ID, max).putBoolean(INITIALIZED, true).apply();
