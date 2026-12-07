@@ -1,3 +1,4 @@
+
 name: Build APK
 
 on:
@@ -20,6 +21,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      # Checkout
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -70,6 +72,12 @@ jobs:
 
           if not agp:
               agp = detect(
+                  r'id\s*["\']com\.android\.(?:application|library)["\']'
+                  r'\s+version\s+["\']([^"\']+)'
+              )
+
+          if not agp:
+              agp = detect(
                   r'com\.android\.(?:application|library)'
                   r'\s+version\s+["\']([^"\']+)'
               )
@@ -77,9 +85,12 @@ jobs:
           java = "17"
 
           if agp:
-              major = int(agp.split(".")[0])
-              if major <= 7:
-                  java = "11"
+              try:
+                  major = int(agp.split(".")[0])
+                  if major <= 7:
+                      java = "11"
+              except ValueError:
+                  pass
 
           compile_sdk = detect(
               r'compileSdk(?:Version)?\s*(?:=\s*)?(\d+)'
@@ -94,8 +105,11 @@ jobs:
           )
 
           cmake = detect(
-              r'cmake\s*\{[^}]*?version\s*(?:=\s*)?["\']([^"\']+)',
+              r'cmake\s*\{[^}]*?version\s*(?:=\s*)?["\']([^"\']+)'
           )
+
+          if not compile_sdk:
+              compile_sdk = "35"
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"java={java}\n")
@@ -106,7 +120,7 @@ jobs:
 
           print("AGP:", agp or "not detected")
           print("Java:", java)
-          print("Compile SDK:", compile_sdk or "not detected")
+          print("Compile SDK:", compile_sdk)
           print("Build Tools:", build_tools or "automatic")
           print("NDK:", ndk or "not declared")
           print("CMake:", cmake or "not declared")
@@ -124,7 +138,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      # Install SDK dependencies
+      # Install Android SDK dependencies
       - name: Install Android SDK dependencies
         shell: bash
         env:
@@ -135,13 +149,48 @@ jobs:
         run: |
           set -euo pipefail
 
-          yes | sdkmanager --licenses >/dev/null || true
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
-          PACKAGES=("platform-tools")
-
-          if [[ -n "$COMPILE_SDK" ]]; then
-            PACKAGES+=("platforms;android-$COMPILE_SDK")
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "ERROR: Android SDK directory not found."
+            exit 1
           fi
+
+          echo "Android SDK: $SDK_ROOT"
+
+          # Locate sdkmanager
+          SDKMANAGER=""
+
+          if [[ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          elif command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
+              -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "ERROR: sdkmanager not found."
+            echo "SDK directory contents:"
+            ls -la "$SDK_ROOT"
+            exit 1
+          fi
+
+          echo "Using sdkmanager: $SDKMANAGER"
+
+          "$SDKMANAGER" --version
+
+          # Accept Android SDK licenses
+          yes | "$SDKMANAGER" \
+            --sdk_root="$SDK_ROOT" \
+            --licenses >/dev/null || true
+
+          # Required packages
+          PACKAGES=(
+            "platform-tools"
+            "platforms;android-$COMPILE_SDK"
+          )
 
           if [[ -n "$BUILD_TOOLS" ]]; then
             PACKAGES+=("build-tools;$BUILD_TOOLS")
@@ -155,10 +204,16 @@ jobs:
             PACKAGES+=("cmake;$CMAKE_VERSION")
           fi
 
-          echo "Installing Android packages:"
+          echo "Packages to install:"
           printf '%s\n' "${PACKAGES[@]}"
 
-          sdkmanager --install "${PACKAGES[@]}"
+          # Install packages
+          "$SDKMANAGER" \
+            --sdk_root="$SDK_ROOT" \
+            --install \
+            "${PACKAGES[@]}"
+
+          echo "Android SDK installation completed."
 
       # Validate Gradle Wrapper
       - name: Validate Gradle Wrapper
@@ -167,7 +222,7 @@ jobs:
           set -euo pipefail
 
           if [[ ! -f gradlew ]]; then
-            echo "ERROR: gradlew not found."
+            echo "ERROR: gradlew not found in repository root."
             exit 1
           fi
 
@@ -178,7 +233,7 @@ jobs:
 
           chmod +x gradlew
 
-          echo "Gradle Wrapper:"
+          echo "Gradle version:"
           ./gradlew --version
 
       # Build APK
@@ -188,6 +243,7 @@ jobs:
           set -euo pipefail
 
           ./gradlew \
+            --no-daemon \
             --build-cache \
             --stacktrace \
             assembleDebug
@@ -210,6 +266,7 @@ jobs:
             cp "$apk" "$destination"
 
             echo "Found APK: $apk"
+
             count=$((count + 1))
           done < <(
             find . \
@@ -217,6 +274,7 @@ jobs:
               -name '*.apk' \
               -path '*/build/outputs/apk/*' \
               -not -path '*/.gradle/*' \
+              -not -path './apk-output/*' \
               -print0
           )
 
@@ -226,7 +284,8 @@ jobs:
           fi
 
           echo "Total APKs generated: $count"
-          find apk-output -name '*.apk' -type f
+
+          find apk-output -type f -name '*.apk'
 
       # Upload APK
       - name: Upload APK artifact
