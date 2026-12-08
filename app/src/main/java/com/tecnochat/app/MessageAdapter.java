@@ -8,7 +8,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.ImageView;
-import android.widget.Button;
 import android.graphics.BitmapFactory;
 import android.media.MediaPlayer;
 import java.io.InputStream;
