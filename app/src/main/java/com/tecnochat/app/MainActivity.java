@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -17,6 +18,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
@@ -31,13 +33,13 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity implements MessageAdapter.Listener {
     private static final String PREFS="tecno_chat_preferences",GROUP_KEY="group_code",LAST_ID="last_sync_id";
-    private MessageAdapter adapter; private RecyclerView list; private TextView status,empty,replyName,replyText; private LinearLayout replyBar; private EditText input; private Message replyTo; private ApiClient api; private boolean locked; private final ExecutorService executor=Executors.newSingleThreadExecutor(); private ActivityResultLauncher<String[]> picker;
+    private MessageAdapter adapter; private RecyclerView list; private TextView status,empty,replyName,replyText; private LinearLayout replyBar; private EditText input; private Message replyTo; private ApiClient api; private boolean locked; private MediaRecorder recorder; private File audioFile; private boolean recording; private final ExecutorService executor=Executors.newSingleThreadExecutor(); private ActivityResultLauncher<String[]> picker;
     @Override public void onCreate(Bundle state){super.onCreate(state);WindowCompat.setDecorFitsSystemWindows(getWindow(),true);getWindow().setStatusBarColor(getColor(R.color.chat_green));setContentView(R.layout.activity_main);immersive();picker=registerForActivityResult(new ActivityResultContracts.OpenDocument(),u->{if(u!=null)sendFile(u);});bind();requestNotificationPermission();configure();}
     private void immersive(){getWindow().setNavigationBarColor(getColor(R.color.chat_bg)); Window w=getWindow(); if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=w.getInsetsController();if(c!=null){c.hide(WindowInsets.Type.navigationBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}}else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     @Override public void onWindowFocusChanged(boolean has){super.onWindowFocusChanged(has);if(has)immersive();}
     private void bind(){
         list=findViewById(R.id.messages);list.setLayoutManager(new LinearLayoutManager(this));adapter=new MessageAdapter(this);list.setAdapter(adapter);status=findViewById(R.id.status);empty=findViewById(R.id.empty);input=findViewById(R.id.messageInput);replyBar=findViewById(R.id.replyBar);replyName=findViewById(R.id.replyName);replyText=findViewById(R.id.replyText);
-        findViewById(R.id.settings).setOnClickListener(v->settings());findViewById(R.id.attach).setOnClickListener(v->picker.launch(new String[]{"*/*"}));findViewById(R.id.camera).setOnClickListener(v->picker.launch(new String[]{"image/*"}));findViewById(R.id.audio).setOnClickListener(v->picker.launch(new String[]{"audio/*"}));findViewById(R.id.send).setOnClickListener(v->sendText());findViewById(R.id.cancelReply).setOnClickListener(v->clearReply());
+        findViewById(R.id.settings).setOnClickListener(v->settings());findViewById(R.id.attach).setOnClickListener(v->picker.launch(new String[]{"*/*"}));findViewById(R.id.camera).setOnClickListener(v->picker.launch(new String[]{"image/*"}));findViewById(R.id.audio).setOnTouchListener((v,e)->{if(locked)return true;if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){startRecording();return true;}if(e.getAction()==android.view.MotionEvent.ACTION_UP||e.getAction()==android.view.MotionEvent.ACTION_CANCEL){stopRecordingAndSend();return true;}return true;});findViewById(R.id.send).setOnClickListener(v->sendText());findViewById(R.id.cancelReply).setOnClickListener(v->clearReply());
         findViewById(R.id.quickPath).setOnClickListener(v->quick("🚗 A caminho"));findViewById(R.id.quickProgress).setOnClickListener(v->quick("⏳ Em andamento"));findViewById(R.id.quickFail).setOnClickListener(v->quick("❌ Não consegui"));findViewById(R.id.quickOk).setOnClickListener(v->quick("👍 Ok, entendi"));
     }
     private void quick(String text){
@@ -47,6 +49,8 @@ public class MainActivity extends AppCompatActivity implements MessageAdapter.Li
         ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);
     }
     private void requestNotificationPermission(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7);}
+    private void startRecording(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},8);Toast.makeText(this,"Permita o microfone e toque novamente",Toast.LENGTH_SHORT).show();return;}try{audioFile=new File(getCacheDir(),"audio_"+System.currentTimeMillis()+".m4a");recorder=new MediaRecorder();recorder.setAudioSource(MediaRecorder.AudioSource.MIC);recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);recorder.setOutputFile(audioFile.getAbsolutePath());recorder.prepare();recorder.start();recording=true;Toast.makeText(this,"Gravando... solte para enviar",Toast.LENGTH_SHORT).show();}catch(Exception e){recording=false;Toast.makeText(this,"Não foi possível gravar áudio",Toast.LENGTH_SHORT).show();}}
+    private void stopRecordingAndSend(){if(!recording)return;try{recorder.stop();recorder.release();recorder=null;recording=false;if(audioFile!=null&&audioFile.exists())sendFile(Uri.fromFile(audioFile));}catch(Exception e){if(recorder!=null){try{recorder.release();}catch(Exception ignored){}}recording=false;Toast.makeText(this,"Áudio muito curto ou inválido",Toast.LENGTH_SHORT).show();}}
     private void configure(){SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);String g=p.getString(GROUP_KEY,"");if(!g.isEmpty()){api=new ApiClient(AppConfig.API_URL,AppConfig.API_KEY,g);startSyncService();sync(false);}else status.setText("configure o grupo");}
     private void startSyncService(){
         Intent i=new Intent(this,ChatSyncService.class);

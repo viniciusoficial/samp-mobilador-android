@@ -22,14 +22,16 @@ public class Message {
         m.senderName = json.optString("de", json.optString("senderName", "Telegram"));
         m.body = json.optString("texto", json.optString("body", ""));
         m.kind = json.optString("tipo", json.optString("kind", "text"));
-        m.fileName = json.optString("nome", json.optString("fileName", ""));
+        m.fileName = json.isNull("nome") ? json.optString("fileName", "") : json.optString("nome", "");
+        if ("null".equalsIgnoreCase(m.fileName)) m.fileName = "";
         m.createdAt = json.optString("hora", json.optString("createdAt", ""));
         m.replyToId = json.optLong("responde_a_tg", json.optLong("replyToId", 0));
         m.replyToPreview = json.optString("responde_a_preview", json.optString("replyToPreview", ""));
-        String file = json.optString("arquivo", "");
+        String file = json.isNull("arquivo") ? "" : json.optString("arquivo", "");
+        if ("null".equalsIgnoreCase(file)) file = "";
         if (!file.isEmpty()) m.fileUrl = baseUrl.replaceAll("/$", "") + "/uploads/" + file;
         String direction = json.optString("direcao", "");
-        m.isMine = "tecnico".equalsIgnoreCase(direction) || "saida".equalsIgnoreCase(direction) || json.optBoolean("isMine", false);
+        m.isMine = "tecnico".equalsIgnoreCase(direction) || "saida".equalsIgnoreCase(direction) || "enviada".equalsIgnoreCase(direction) || json.optBoolean("isMine", false);
         return m;
     }
 

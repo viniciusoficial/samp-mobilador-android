@@ -31,7 +31,8 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> 
             sender.setText(m.senderName); sender.setVisibility(m.isMine?View.GONE:View.VISIBLE);
             body.setText(m.body==null?"":m.body); body.setVisibility(m.body==null||m.body.isEmpty()?View.GONE:View.VISIBLE);
             if(m.replyToPreview!=null&&!m.replyToPreview.isEmpty()){referenced.setText("↳ "+m.replyToPreview);referenced.setVisibility(View.VISIBLE);}else referenced.setVisibility(View.GONE);
-            if(m.fileName!=null&&!m.fileName.isEmpty()){attachment.setText(icon(m.kind)+"  "+m.fileName+"\nToque para abrir");attachment.setVisibility(View.VISIBLE);attachment.setOnClickListener(v->listener.onOpen(m));}else attachment.setVisibility(View.GONE);
+            boolean hasAttachment=m.fileName!=null&&!m.fileName.isEmpty()&&m.fileUrl!=null&&!m.fileUrl.isEmpty();
+            if(hasAttachment){attachment.setText(icon(m.kind)+"  "+m.fileName+"\nToque para abrir");attachment.setVisibility(View.VISIBLE);attachment.setOnClickListener(v->listener.onOpen(m));}else{attachment.setText("");attachment.setVisibility(View.GONE);attachment.setOnClickListener(null);}
             time.setText(shortTime(m.createdAt)); reply.setVisibility(m.isMine?View.GONE:View.VISIBLE); reply.setOnClickListener(v->listener.onReply(m));
         }
         private String icon(String k){if("imagem".equalsIgnoreCase(k)||"photo".equalsIgnoreCase(k))return "📷 Foto";if("video".equalsIgnoreCase(k))return "🎥 Vídeo";if("audio".equalsIgnoreCase(k))return "🎤 Áudio";if("pdf".equalsIgnoreCase(k))return "📄 PDF";return "📎 Arquivo";}
